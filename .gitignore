@@ -1,0 +1,6 @@
+*.img
+*.zip
+source/build/
+source/out/
+**/__pycache__/
+*.py[cod]
