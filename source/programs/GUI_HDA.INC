@@ -5,6 +5,11 @@
 %ifndef HDA_PCH_DEVICE_ID
 %define HDA_PCH_DEVICE_ID 0x1C208086
 %endif
+%ifdef PLAYER
+ %define HDA_STEREO 1
+%else
+ %define HDA_STEREO 0
+%endif
 %macro hr 1
  mov edi,[hda_base]
  add edi,%1
@@ -37,6 +42,10 @@ hda_startup:
  cmp ax,576
  jb .done
  mov byte [hda_reason],2
+%ifdef PLAYER
+ call player_load
+ jc .done
+%else
  xor bx,bx
  mov dword [hda_pcm_len],0
 .load_pcm:
@@ -63,6 +72,7 @@ hda_startup:
  add bx,2
  cmp bx,8
  jb .load_pcm
+%endif
  mov ax,0x7000
  mov es,ax
  xor ax,ax
@@ -381,7 +391,7 @@ hda_startup:
  movzx edx,byte [hda_dac]
  mov eax,0x70610
  call hda_verb
- mov eax,0x20010
+ mov eax,0x24010+HDA_STEREO
  call hda_verb
  jc .stop
  mov edi,0x70C00
@@ -467,7 +477,7 @@ hda_startup:
  call hda_write16
  mov edi,ebx
  add edi,0x12
- mov eax,0x10
+ mov eax,0x4010+HDA_STEREO
  call hda_write16
  mov edi,ebx
  add edi,2
@@ -494,6 +504,18 @@ hda_startup:
  sub ecx,256
  cmp eax,ecx
  jae .played
+%ifdef PLAYER
+ ; position went backwards: the ring wrapped, song is over
+ cmp eax,[hda_previous]
+ jb .played
+ mov [hda_previous],eax
+ mov ah,1
+ int 0x16
+ jz .play
+ xor ah,ah
+ int 0x16
+ jmp .stop
+%else
  push ds
  xor ax,ax
  mov ds,ax
@@ -503,6 +525,7 @@ hda_startup:
  cmp ax,55
  jb .play
  jmp .stop
+%endif
 .played:
  mov byte [hda_status],5
  mov byte [hda_reason],0
@@ -530,6 +553,11 @@ hda_startup:
 .dma_stopped:
  mov [hda_sdctl_after_stop],eax
 .ringsstop:
+ ; acknowledge the last response so the next init does not start stalled
+ mov edi,[hda_base]
+ add edi,0x5D
+ mov eax,5
+ call hda_write8
  mov edi,[hda_base]
  add edi,0x4C
  xor eax,eax
@@ -652,7 +680,7 @@ hda_route:
  mov eax,[hda_afg_pcm]
 .pcm_caps:
  mov [hda_dac_pcm],eax
- test eax,0x40
+ test eax,0x20
  jz .bad
  test eax,0x20000
  jz .bad

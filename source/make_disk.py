@@ -54,6 +54,15 @@ files = {
         b'FAT16 volume, 16-bit real mode, BIOS services only.\r\n'
         b'Type "help" for a list of commands.\r\n'
     ),
+    b'MUSIC   TXT': (
+        b'Music player instructions\r\n'
+        b'1. Put a file named SONG.PCM in the root of the FAT16 image.\r\n'
+        b'2. Exit the Aurora GUI to the text shell.\r\n'
+        b'3. Type: run PLAY.VGE\r\n'
+        b'4. Press any key to stop playback.\r\n'
+        b'PCM: signed 16-bit stereo, 44.1 kHz, raw little-endian.\r\n'
+        b'PLAY.VGE reads SONG.PCM from the root directory.\r\n'
+    ),
     b'SYSTEM  TXT': (
         b'V-Gate OS Aurora -- system information\r\n'
         b'Architecture : x86 real mode (16-bit)\r\n'
@@ -94,6 +103,7 @@ for program in sorted((*build.glob('*.VGS'), *build.glob('*.VGE'))):
 from tools.fat_image import build_image, upgrade_tree
 file_tree={name[:8].decode().rstrip()+'.'+name[8:].decode().rstrip(): content for name,content in files.items()}
 file_tree=upgrade_tree(file_tree,root)
+if (build/'SONG.PCM').is_file():file_tree['SONG.PCM']=(build/'SONG.PCM').read_bytes()
 output=build/'vgate-bios-hdd.img'
 output.write_bytes(build_image(bytes(stage1),stage2,file_tree))
 print('Created Aurora 128 MiB FAT16 image, SYSTEM/GE.VGE and DESKTOP')
